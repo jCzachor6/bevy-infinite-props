@@ -14,7 +14,7 @@ use wgpu_types::TextureFormat;
 fn fixture(name: &str) -> Vec<u8> {
     std::fs::read(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("tests/fixtures")
+            .join("infinite_props/tests/fixtures")
             .join(name),
     )
     .unwrap()
@@ -25,7 +25,7 @@ fn app() -> App {
     app.add_plugins((
         MinimalPlugins,
         AssetPlugin {
-            file_path: "tests/fixtures".into(),
+            file_path: "infinite_props/tests/fixtures".into(),
             ..default()
         },
     ))

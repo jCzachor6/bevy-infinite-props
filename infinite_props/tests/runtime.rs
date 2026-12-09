@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use bevy_infinite_props::runtime::{
-    self, Cancellation, DeclaredImage, DerivedNormal, Generated, ImageKind, ImageSource,
+use infinite_props::{
+    self as runtime, Cancellation, DeclaredImage, DerivedNormal, Generated, ImageKind, ImageSource,
     InputValue, OutputKind, Program, Request, ResourceKind, reason, stage, status,
 };
 use serde_json::{Value, json};

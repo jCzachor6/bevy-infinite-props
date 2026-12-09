@@ -17,7 +17,7 @@ runs the official runtime inside a Bevy app:
 
 | bevy_infinite_props | Bevy | Infinite Props runtime     | Reads `.iprop` from |
 | ------------------- | ---- | -------------------------- | ------------------- |
-| 1.0                 | 0.20 | 1.1.0 (C API 0.7, ABI 0.5) | `ipc` 1.0 and 1.1   |
+| 1.0, 1.1            | 0.20 | 1.1.0 (C API 0.7, ABI 0.5) | `ipc` 1.0 and 1.1   |
 
 ## Installing
 
@@ -25,7 +25,8 @@ runs the official runtime inside a Bevy app:
 cargo add bevy_infinite_props
 ```
 
-The runtime is C++20. Its sources are part of this crate and Cargo compiles
+The runtime is C++20. Its sources are part of the `infinite_props` crate, which
+this crate depends on, and Cargo compiles
 them with the system's C++ compiler (GCC, Clang or MSVC), so a C++ toolchain
 must be installed. zlib comes from [`libz-sys`](https://crates.io/crates/libz-sys).
 The runtime is always built optimized, so props generate quickly in debug
@@ -122,7 +123,8 @@ commands.spawn((PointLight::default(), Transform::from_xyz(-4.0, 6.0, 8.0)));
 ## Without the engine
 
 `bevy_infinite_props::runtime` is the runtime with a safe Rust API and no Bevy
-types:
+types. It is the [`infinite_props`](https://crates.io/crates/infinite_props) crate,
+re-exported; a tool or another engine can depend on that crate alone:
 
 ```rust,no_run
 use bevy_infinite_props::runtime::{InputValue, Program, Request};
@@ -191,5 +193,5 @@ programs comes in a minor version; supporting a newer Bevy is a major version.
 ## Licence
 
 The [Mozilla Public License 2.0](https://www.mozilla.org/MPL/2.0/) (`LICENSE`), like the runtime it contains
-(`vendor/infinite-props`, from Infinite Props 1.1.0). Your own programs, the
+(`infinite_props/vendor/infinite-props`, from Infinite Props 1.1.0). Your own programs, the
 `.iprop` files compiled from them and everything they generate are yours.

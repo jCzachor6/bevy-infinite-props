@@ -1,15 +1,12 @@
 #![doc = include_str!("../README.md")]
 #![warn(missing_docs)]
 
-// The runtime inflates compressed programs with zlib.
-use libz_sys as _;
-
-mod ffi;
 #[cfg(feature = "pbr")]
 mod lit;
 mod plugin;
-pub mod runtime;
 
+/// The engine-free runtime: the [`infinite_props`] crate.
+pub use infinite_props as runtime;
 #[cfg(feature = "pbr")]
 pub use lit::{IpropQuad, quad_material, quad_mesh};
 pub use plugin::{

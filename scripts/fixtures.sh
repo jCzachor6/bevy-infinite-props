@@ -17,7 +17,7 @@ VERSION=${TAG#v}
 REPO_URL=https://github.com/jCzachor6/infinite-props.git
 RELEASE=https://github.com/jCzachor6/infinite-props/releases/download/$TAG
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-DEST="$ROOT/tests/fixtures"
+DEST="$ROOT/infinite_props/tests/fixtures"
 source="${1:-$REPO_URL}"
 
 case "$(uname -s)-$(uname -m)" in

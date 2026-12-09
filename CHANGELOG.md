@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0 (unreleased)
+
+- The engine-free runtime is now its own crate, `infinite_props` 1.1.0, in this
+  repository. It has no Bevy dependency, so tools and other engines can use it.
+- `bevy_infinite_props::runtime` is that crate, re-exported. Its items did not
+  change.
+- The vendored C++ sources, `links = "iprop"` and the build script moved to
+  `infinite_props`.
+
 ## 1.0.0 (2026-12-09)
 
 The first release: Infinite Props 1.1.0 in Bevy 0.20.

@@ -13,7 +13,7 @@ set -euo pipefail
 TAG=v1.1.0
 REPO_URL=https://github.com/jCzachor6/infinite-props.git
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-DEST="$ROOT/vendor/infinite-props"
+DEST="$ROOT/infinite_props/vendor/infinite-props"
 
 check=0
 if [[ "${1:-}" == "--check" ]]; then
