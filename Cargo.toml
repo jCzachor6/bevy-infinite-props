@@ -1,0 +1,64 @@
+[package]
+name = "bevy_infinite_props"
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.97.1"
+description = "Bevy plugin for Infinite Props: seeded procedural pixel-art props generated at run time from compiled .iprop programs."
+readme = "README.md"
+repository = "https://github.com/jCzachor6/bevy-infinite-props"
+homepage = "https://infiniteprops.dev"
+license = "MPL-2.0"
+keywords = ["bevy", "gamedev", "procedural", "pixel-art", "sprite"]
+categories = ["game-development", "graphics", "rendering"]
+# The vendored C library: one copy per binary.
+links = "iprop"
+build = "build.rs"
+include = [
+    "/build.rs",
+    "/src/**",
+    "/examples/**",
+    "/vendor/**",
+    "/README.md",
+    "/CHANGELOG.md",
+    "/LICENSE",
+]
+
+[features]
+default = []
+# Lit quads: IpropQuad, a mesh with Bevy's StandardMaterial and the prop's normal map.
+pbr = ["bevy/bevy_pbr", "bevy/bevy_mesh", "bevy/bevy_light"]
+
+[dependencies]
+bevy = { version = "0.20.1", default-features = false, features = [
+    "std",
+    "async_executor",
+    "bevy_asset",
+    "bevy_image",
+    "bevy_sprite",
+    "bevy_log",
+] }
+libz-sys = "1.1.33"
+# The texture types of Bevy 0.20's images (bevy_image uses wgpu-types 30).
+wgpu-types = { version = "30", default-features = false }
+
+[build-dependencies]
+cc = { version = "1.2.40", features = ["parallel"] }
+
+[dev-dependencies]
+# Examples open a window, and tests and examples share one dependency graph.
+bevy = "0.20.1"
+serde_json = "1.0"
+
+[[example]]
+name = "lit"
+required-features = ["pbr"]
+
+[package.metadata.docs.rs]
+features = ["pbr"]
+
+# Bevy builds large; this repository's own builds skip debug info.
+[profile.dev]
+debug = 0
+
+[profile.test]
+debug = 0

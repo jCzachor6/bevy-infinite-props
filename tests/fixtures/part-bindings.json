@@ -1,0 +1,209 @@
+[
+  {
+    "name": "geometry-raster-holes",
+    "seed": 7,
+    "size": [
+      8,
+      8
+    ],
+    "directory": "part-binding-geometry-raster-holes"
+  },
+  {
+    "name": "resource-limit",
+    "seed": 0,
+    "size": [
+      1,
+      1
+    ],
+    "directory": "part-binding-resource-limit"
+  },
+  {
+    "name": "empty",
+    "seed": 7,
+    "size": [
+      1,
+      1
+    ],
+    "directory": "part-binding-empty"
+  },
+  {
+    "name": "nested",
+    "seed": 7,
+    "size": [
+      18,
+      25
+    ],
+    "directory": "part-binding-nested"
+  },
+  {
+    "name": "render-order",
+    "seed": 0,
+    "size": [
+      4,
+      3
+    ],
+    "directory": "part-binding-render-order"
+  },
+  {
+    "name": "mapped-raster",
+    "seed": 7,
+    "size": [
+      20,
+      18
+    ],
+    "directory": "part-binding-mapped-raster"
+  },
+  {
+    "name": "shared-regions",
+    "seed": 7,
+    "size": [
+      8,
+      4
+    ],
+    "directory": "part-binding-shared-regions"
+  },
+  {
+    "name": "dynamic-d4-0",
+    "seed": 0,
+    "size": [
+      0,
+      0
+    ],
+    "directory": "part-binding-dynamic-d4-0"
+  },
+  {
+    "name": "nested-d4-0",
+    "seed": 0,
+    "size": [
+      24,
+      20
+    ],
+    "directory": "part-binding-nested-d4-0"
+  },
+  {
+    "name": "dynamic-d4-1",
+    "seed": 1,
+    "size": [
+      0,
+      0
+    ],
+    "directory": "part-binding-dynamic-d4-1"
+  },
+  {
+    "name": "nested-d4-1",
+    "seed": 1,
+    "size": [
+      48,
+      60
+    ],
+    "directory": "part-binding-nested-d4-1"
+  },
+  {
+    "name": "dynamic-d4-2",
+    "seed": 2,
+    "size": [
+      0,
+      0
+    ],
+    "directory": "part-binding-dynamic-d4-2"
+  },
+  {
+    "name": "nested-d4-2",
+    "seed": 2,
+    "size": [
+      18,
+      25
+    ],
+    "directory": "part-binding-nested-d4-2"
+  },
+  {
+    "name": "dynamic-d4-3",
+    "seed": 3,
+    "size": [
+      0,
+      0
+    ],
+    "directory": "part-binding-dynamic-d4-3"
+  },
+  {
+    "name": "nested-d4-3",
+    "seed": 3,
+    "size": [
+      30,
+      30
+    ],
+    "directory": "part-binding-nested-d4-3"
+  },
+  {
+    "name": "dynamic-d4-4",
+    "seed": 4,
+    "size": [
+      0,
+      0
+    ],
+    "directory": "part-binding-dynamic-d4-4"
+  },
+  {
+    "name": "nested-d4-4",
+    "seed": 4,
+    "size": [
+      24,
+      20
+    ],
+    "directory": "part-binding-nested-d4-4"
+  },
+  {
+    "name": "dynamic-d4-5",
+    "seed": 5,
+    "size": [
+      0,
+      0
+    ],
+    "directory": "part-binding-dynamic-d4-5"
+  },
+  {
+    "name": "nested-d4-5",
+    "seed": 5,
+    "size": [
+      48,
+      60
+    ],
+    "directory": "part-binding-nested-d4-5"
+  },
+  {
+    "name": "dynamic-d4-6",
+    "seed": 6,
+    "size": [
+      0,
+      0
+    ],
+    "directory": "part-binding-dynamic-d4-6"
+  },
+  {
+    "name": "nested-d4-6",
+    "seed": 6,
+    "size": [
+      18,
+      25
+    ],
+    "directory": "part-binding-nested-d4-6"
+  },
+  {
+    "name": "dynamic-d4-7",
+    "seed": 7,
+    "size": [
+      0,
+      0
+    ],
+    "directory": "part-binding-dynamic-d4-7"
+  },
+  {
+    "name": "nested-d4-7",
+    "seed": 7,
+    "size": [
+      30,
+      30
+    ],
+    "directory": "part-binding-nested-d4-7"
+  }
+]
