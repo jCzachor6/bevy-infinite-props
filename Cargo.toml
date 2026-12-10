@@ -20,6 +20,9 @@ include = [
 
 [workspace]
 members = [".", "infinite_props"]
+# A Cargo command at the root acts on the two crates, so that `cargo test` runs the
+# tests of the runtime too, as it did before the runtime became a crate.
+default-members = [".", "infinite_props"]
 
 [features]
 default = []

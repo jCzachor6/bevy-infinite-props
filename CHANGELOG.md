@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.0 (unreleased)
+## 1.1.0 (2026-12-10)
 
 - The engine-free runtime is now its own crate, `infinite_props` 1.1.0, in this
   repository. It has no Bevy dependency, so tools and other engines can use it.
