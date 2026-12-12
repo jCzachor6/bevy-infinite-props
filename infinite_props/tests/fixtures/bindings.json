@@ -1,7 +1,6 @@
 {
   "seed": 4294967295,
   "size": {"x": 8, "y": 4},
-  "fuel": {"budget": 25000000, "spent": 76},
   "inputs": [
     {"name": "tint", "type": "color", "default": "#aabbccff"},
     {"name": "amount", "type": "f32", "default": 0.5},

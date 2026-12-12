@@ -1,10 +1,10 @@
 //! The safe wrapper over the C API.
 
-use std::ffi::c_char;
+use std::ffi::{c_char, c_void};
 use std::fmt;
 use std::ptr::{self, NonNull};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::ffi;
 
@@ -16,7 +16,7 @@ pub mod status {
     pub const OUT_OF_MEMORY: u32 = 1;
     /// The bytes are not a valid `.iprop` file.
     pub const FORMAT: u32 = 2;
-    /// The program trapped while it ran, or ran out of work, time or fuel.
+    /// The program trapped while it ran, or was cancelled.
     pub const TRAP: u32 = 3;
     /// A bad argument: an unknown input, a wrong type, a value out of range.
     pub const ARGUMENT: u32 = 4;
@@ -59,7 +59,6 @@ pub mod reason {
     pub const INVALID_SIGNATURE: u32 = 2001;
     pub const PART_CYCLE: u32 = 2002;
     pub const RUNTIME_VIOLATION: u32 = 3000;
-    pub const FUEL_EXHAUSTED: u32 = 3001;
     pub const STACK_UNDERFLOW: u32 = 3002;
     pub const STACK_TYPE: u32 = 3003;
     pub const STACK_LIMIT: u32 = 3004;
@@ -73,9 +72,7 @@ pub mod reason {
     pub const PART_OUTPUT_MISSING: u32 = 3012;
     pub const INVALID_PART: u32 = 3013;
     pub const STREAM_UNDERFLOW: u32 = 3014;
-    pub const WORK_EXHAUSTED: u32 = 3015;
     pub const CANCELLED: u32 = 3016;
-    pub const DEADLINE_EXCEEDED: u32 = 3017;
     pub const INVALID_ARGUMENT: u32 = 4000;
     pub const CANVAS_SIZE: u32 = 4003;
     pub const UNIFORM_TYPE: u32 = 4004;
@@ -361,21 +358,17 @@ impl PartialEq for Cancellation {
     }
 }
 
-/// How much one generation may spend. Fuel, the program's own budget, is
-/// separate and unchanged by these limits.
+/// When a generation stops early. Nothing else limits how long a program runs:
+/// without a timeout or a cancellation, a program that never ends runs forever.
 #[non_exhaustive]
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Limits {
-    /// Work steps; zero selects the default of 100,000,000.
-    pub work_limit: u64,
-    /// A deadline, measured from the start of the generation.
+    /// Cancels the generation when it runs longer, measured from the start of
+    /// the call; the error is [`reason::CANCELLED`].
     pub timeout: Option<Duration>,
     /// A token that can stop the generation from another thread.
     pub cancellation: Option<Cancellation>,
 }
-
-/// The default work limit of a generation.
-pub const DEFAULT_WORK_LIMIT: u64 = 100_000_000;
 
 /// Settings for a normal map derived from the finished image, for a program
 /// that publishes none: a pillow of the alpha plane blended with brightness.
@@ -415,7 +408,7 @@ pub struct Request {
     pub inputs: Vec<(String, InputValue)>,
     /// Derive a normal map when the program publishes none.
     pub derive_normal: Option<DerivedNormal>,
-    /// Work, time and cancellation.
+    /// A timeout and a cancellation.
     pub limits: Limits,
 }
 
@@ -446,13 +439,7 @@ impl Request {
         self
     }
 
-    /// Limits the work steps of the generation.
-    pub fn work_limit(mut self, steps: u64) -> Self {
-        self.limits.work_limit = steps;
-        self
-    }
-
-    /// Stops the generation after `timeout`.
+    /// Cancels the generation when it runs longer than `timeout`.
     pub fn timeout(mut self, timeout: Duration) -> Self {
         self.limits.timeout = Some(timeout);
         self
@@ -475,6 +462,36 @@ pub enum ImageKind {
     /// z toward the viewer, each byte `b` decoding as `b / 127.5 - 1`. The
     /// bytes are linear data, not colour; alpha is 255 everywhere.
     Normal,
+    /// Roughness, one value in R, G and B: 0 a mirror, 255 matt. Linear data.
+    Roughness,
+    /// Metalness, one value in R, G and B: 0 not metal, 255 metal. Linear data.
+    Metallic,
+    /// Ambient occlusion, one value in R, G and B: 0 no ambient light, 255 all
+    /// of it. Linear data.
+    Ao,
+    /// The colour of the glow, sRGB like the main image.
+    Emission,
+    /// Transmission, one value in R, G and B: 0 opaque, 255 all light passes
+    /// through. Linear data.
+    Transmission,
+    /// Subsurface scattering, one value in R, G and B: 0 none, 255 all light
+    /// scatters through. Linear data.
+    Subsurface,
+    /// Thickness, one value in R, G and B: 0 a thin film, 255 the full
+    /// thickness. Linear data.
+    Thickness,
+    /// A clear coat, one value in R, G and B: 0 no coat, 255 a full coat.
+    /// Linear data.
+    Clearcoat,
+    /// The coat's roughness, one value in R, G and B: 0 a mirror coat, 255 a
+    /// matt coat. Linear data.
+    ClearcoatRoughness,
+    /// Specular strength, one value in R, G and B: 0 no reflection, 255 the
+    /// usual reflection. Linear data.
+    Specular,
+    /// Anisotropy: a direction in R and G, decoded like a normal map's, and the
+    /// strength in B. Linear data.
+    Anisotropy,
     /// A kind this crate does not know, by its `iprop_aux_image_kind` number.
     Other(u32),
 }
@@ -483,6 +500,17 @@ impl ImageKind {
     fn from_raw(kind: u32) -> Self {
         match kind {
             ffi::AUX_IMAGE_NORMAL => ImageKind::Normal,
+            ffi::AUX_IMAGE_ROUGHNESS => ImageKind::Roughness,
+            ffi::AUX_IMAGE_METALLIC => ImageKind::Metallic,
+            ffi::AUX_IMAGE_AO => ImageKind::Ao,
+            ffi::AUX_IMAGE_EMISSION => ImageKind::Emission,
+            ffi::AUX_IMAGE_TRANSMISSION => ImageKind::Transmission,
+            ffi::AUX_IMAGE_SUBSURFACE => ImageKind::Subsurface,
+            ffi::AUX_IMAGE_THICKNESS => ImageKind::Thickness,
+            ffi::AUX_IMAGE_CLEARCOAT => ImageKind::Clearcoat,
+            ffi::AUX_IMAGE_CLEARCOAT_ROUGHNESS => ImageKind::ClearcoatRoughness,
+            ffi::AUX_IMAGE_SPECULAR => ImageKind::Specular,
+            ffi::AUX_IMAGE_ANISOTROPY => ImageKind::Anisotropy,
             other => ImageKind::Other(other),
         }
     }
@@ -724,22 +752,10 @@ pub struct Resource {
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Stats {
-    /// The program's fuel budget.
-    pub fuel_budget: u64,
-    /// Fuel left.
-    pub fuel_remaining: u64,
-    /// Fuel spent: budget minus remaining.
-    pub fuel_used: u64,
     /// Bytes of the main image.
     pub image_byte_count: u64,
     /// Output values over all slots.
     pub output_element_count: u64,
-    /// The work limit in force.
-    pub work_budget: u64,
-    /// Work left.
-    pub work_remaining: u64,
-    /// Work spent.
-    pub work_used: u64,
 }
 
 /// One generated prop: the image, its auxiliary images, outputs and
@@ -760,7 +776,7 @@ pub struct Generated {
     pub outputs: Vec<Output>,
     /// The resources part snapshots refer to, ID 1 first.
     pub resources: Vec<Resource>,
-    /// Fuel, work and sizes.
+    /// Sizes.
     pub stats: Stats,
 }
 
@@ -793,8 +809,8 @@ impl Generated {
 
 // ---- programs -------------------------------------------------------------------
 
-/// A program's prop emission: a light the binary format can carry. The 1.0
-/// and 1.1 compilers never write one.
+/// A program's prop emission: a light the binary format can carry. `ipc` 1.0
+/// to 2.0 never writes one.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Emission {
@@ -816,8 +832,6 @@ pub struct ProgramInfo {
     pub height: u32,
     /// Where the prop stands, in pixels from the upper left corner.
     pub origin: [f32; 2],
-    /// The fuel budget of one generation.
-    pub fuel: u64,
     /// The emission, when the file carries one.
     pub emission: Option<Emission>,
     /// The flags of the file's container: compression, debug lines.
@@ -898,7 +912,6 @@ impl Program {
                 width: 0,
                 height: 0,
                 origin: [0.0; 2],
-                fuel: 0,
                 emission: None,
                 container_flags: 0,
             },
@@ -926,7 +939,6 @@ impl Program {
             width: info.size_x,
             height: info.size_y,
             origin: [info.origin_x, info.origin_y],
-            fuel: info.fuel,
             emission,
             container_flags: info.container_flags,
         };
@@ -964,7 +976,7 @@ impl Program {
         Ok(program)
     }
 
-    /// Size, origin, fuel and emission.
+    /// Size, origin and emission.
     pub fn info(&self) -> &ProgramInfo {
         &self.info
     }
@@ -1030,10 +1042,15 @@ impl Program {
             options.size_y = height;
         }
         let mut limits = sized!(ffi::ExecutionLimitsEx);
-        limits.work_limit = request.limits.work_limit;
-        limits.timeout_ns = request.limits.timeout.map_or(0, |t| {
-            u64::try_from(t.as_nanos()).unwrap_or(u64::MAX).max(1)
-        });
+        // A timeout too far ahead for the clock is no timeout.
+        let deadline = request
+            .limits
+            .timeout
+            .and_then(|timeout| Instant::now().checked_add(timeout));
+        if let Some(deadline) = &deadline {
+            limits.poll = Some(past_deadline);
+            limits.poll_context = ptr::from_ref(deadline).cast_mut().cast();
+        }
         limits.cancellation = request
             .limits
             .cancellation
@@ -1049,7 +1066,8 @@ impl Program {
 
         let mut raw = ptr::null_mut();
         // SAFETY: every descriptor is complete and readable; the token, when
-        // set, is kept alive by the request for the whole call.
+        // set, is kept alive by the request, and the deadline by this frame,
+        // for the whole call.
         call(|e| unsafe {
             ffi::iprop_generate_derived_normal(
                 program,
@@ -1068,6 +1086,14 @@ impl Program {
     }
 }
 
+// The poll of a generation with a timeout. The runtime calls it on the
+// generation's thread at least once every 1024 steps; a nonzero answer cancels.
+unsafe extern "C" fn past_deadline(context: *mut c_void) -> u32 {
+    // SAFETY: context is the deadline that `generate` keeps alive for the call.
+    let deadline = unsafe { &*context.cast::<Instant>() };
+    u32::from(Instant::now() >= *deadline)
+}
+
 // Copies everything out of a result handle.
 fn read_result(r: *const ffi::ResultHandle) -> Result<Generated> {
     // SAFETY (this function): r is a live result; every out pointer is a
@@ -1083,8 +1109,6 @@ fn read_result(r: *const ffi::ResultHandle) -> Result<Generated> {
 
     let mut stats = sized!(ffi::ResultStatsEx);
     call(|e| unsafe { ffi::iprop_result_query_stats(r, &mut stats, e) })?;
-    let mut work = sized!(ffi::WorkStatsEx);
-    call(|e| unsafe { ffi::iprop_result_query_work(r, &mut work, e) })?;
 
     let mut count = 0;
     call(|e| unsafe { ffi::iprop_result_aux_image_count(r, &mut count, e) })?;
@@ -1193,14 +1217,8 @@ fn read_result(r: *const ffi::ResultHandle) -> Result<Generated> {
         outputs,
         resources,
         stats: Stats {
-            fuel_budget: stats.fuel_budget,
-            fuel_remaining: stats.fuel_remaining,
-            fuel_used: stats.fuel_used,
             image_byte_count: stats.image_byte_count,
             output_element_count: stats.output_element_count,
-            work_budget: work.work_budget,
-            work_remaining: work.work_remaining,
-            work_used: work.work_used,
         },
     })
 }

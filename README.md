@@ -18,6 +18,7 @@ runs the official runtime inside a Bevy app:
 | bevy_infinite_props | Bevy | Infinite Props runtime     | Reads `.iprop` from |
 | ------------------- | ---- | -------------------------- | ------------------- |
 | 1.0, 1.1            | 0.20 | 1.1.0 (C API 0.7, ABI 0.5) | `ipc` 1.0 and 1.1   |
+| 2.0                 | 0.20 | 2.0.0 (C API 0.8, ABI 0.6) | `ipc` 1.0 to 2.0    |
 
 ## Installing
 
@@ -57,10 +58,11 @@ fn setup(mut commands: Commands, assets: Res<AssetServer>) {
 
 An `IpropSprite` generates when it is added, whenever it changes and whenever
 its program reloads. Until a generation finishes, the entity keeps its previous
-image. A newer request cancels the one still running. Then:
+image. A newer request cancels the one still running, and so does removing the
+`IpropSprite` or the entity. Then:
 
 - `IpropGenerated` holds the image and normal map handles, the outputs, the
-  resources of part outputs, the fuel and work spent, the size and the origin;
+  resources of part outputs, the counters, the size and the origin;
 - or `IpropFailed` holds the error (and a warning is logged). The previous
   image stays, and changing the request tries again.
 
@@ -108,7 +110,7 @@ that wears its image and normal map. When the program publishes no normal map,
 one is derived from the image (`Request::derive_normal` sets how).
 
 ```toml
-bevy_infinite_props = { version = "1", features = ["pbr"] }
+bevy_infinite_props = { version = "2", features = ["pbr"] }
 ```
 
 ```rust,ignore
@@ -131,7 +133,7 @@ use bevy_infinite_props::runtime::{InputValue, Program, Request};
 
 let program = Program::load(&std::fs::read("relief.iprop")?)?;
 let prop = program.generate(&Request::seed(42).input("stone", InputValue::rgb(120, 110, 100)))?;
-println!("{}x{} pixels, {} fuel", prop.width, prop.height, prop.stats.fuel_used);
+println!("{}x{} pixels, {} outputs", prop.width, prop.height, prop.outputs.len());
 # Ok::<(), Box<dyn std::error::Error>>(())
 ```
 
@@ -152,8 +154,9 @@ that place props themselves.
   default).
 - **Determinism.** The runtime is compiled with the same floating-point rules
   as the official release (`-ffp-contract=off`, MSVC `/fp:strict`). This
-  crate's tests check that its output matches the official 1.1.0 tools bit for
-  bit, on Linux, macOS and Windows.
+  crate's tests check that its output matches the official 2.0.0 tools bit for
+  bit, and that a program compiled by `ipc` 1.1 keeps what the 1.1.0 tools drew,
+  on Linux, macOS and Windows.
 
 ## Threads and limits
 
@@ -162,9 +165,9 @@ parallel. One program generates one request at a time, as the runtime requires,
 so many sprites of the same program queue behind each other. They are small, so
 this is rarely felt.
 
-A program's fuel budget is part of the program. A request also has a work limit
-(`runtime::DEFAULT_WORK_LIMIT` unless set), and may have a timeout and a
-cancellation token: `Request::work_limit`, `timeout` and `cancellation`.
+Nothing limits how long a program runs. A request may have a timeout and a
+cancellation token, `Request::timeout` and `cancellation`; either stops the
+generation with `reason::CANCELLED`.
 
 ## Platforms
 
@@ -187,11 +190,14 @@ crate.
 
 ## Versioning
 
-1.x supports Bevy 0.20. A newer Infinite Props runtime that reads newer
-programs comes in a minor version; supporting a newer Bevy is a major version.
+2.x supports Bevy 0.20 with the Infinite Props 2.0 runtime; 1.x had the 1.1
+runtime. A newer runtime that only adds to what this crate offers comes in a
+minor version. A runtime that takes something away, as 2.0 took fuel and the
+work limit, and a newer Bevy are major versions. Both major versions link the
+same native library (`links = "iprop"`), so one build holds only one of them.
 
 ## Licence
 
 The [Mozilla Public License 2.0](https://www.mozilla.org/MPL/2.0/) (`LICENSE`), like the runtime it contains
-(`infinite_props/vendor/infinite-props`, from Infinite Props 1.1.0). Your own programs, the
+(`infinite_props/vendor/infinite-props`, from Infinite Props 2.0.0). Your own programs, the
 `.iprop` files compiled from them and everything they generate are yours.

@@ -1,7 +1,7 @@
-Infinite Props 1.1.0 runtime and C API (MPL-2.0), unmodified.
+Infinite Props 2.0.0 runtime and C API (MPL-2.0), unmodified.
 Repository: https://github.com/jCzachor6/infinite-props
-Tag: v1.1.0
-Commit: 51795c2183710e5f5a77747880545b121b298ed5
+Tag: v2.0.0
+Commit: 7c9063dc878103b8bc2686f5253e888fa901bdd2
 Copied by scripts/vendor.sh: runtime/ (*.cpp, *.hpp), backends/capi/ (the C API
 sources, headers and iprop.h). BuildVersion.hpp is configured from
-BuildVersion.hpp.in with product 1.1.0 and C ABI 0.5.
+BuildVersion.hpp.in with product 2.0.0 and C ABI 0.6.

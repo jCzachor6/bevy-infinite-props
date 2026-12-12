@@ -5,7 +5,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use infinite_props::{
     self as runtime, Cancellation, DeclaredImage, DerivedNormal, Generated, ImageKind, ImageSource,
@@ -30,20 +30,23 @@ fn bits(values: &[f32]) -> Vec<u32> {
 }
 
 #[test]
-fn the_library_is_infinite_props_1_1_0() {
+fn the_library_is_infinite_props_2_0_0() {
     let library = runtime::library();
-    assert_eq!(library.product, [1, 1, 0]);
-    assert_eq!(library.api, [0, 7]);
-    assert_eq!(library.abi, [0, 5]);
-    // Execution limits, auxiliary images and derived normal maps.
-    for bit in [20, 21, 22] {
+    assert_eq!(library.product, [2, 0, 0]);
+    assert_eq!(library.api, [0, 8]);
+    assert_eq!(library.abi, [0, 6]);
+    // Cancellation, auxiliary images, derived normal maps and material maps.
+    for bit in [20, 21, 22, 23] {
         assert_ne!(library.capabilities & (1 << bit), 0, "capability bit {bit}");
     }
 }
 
-#[test]
-fn generation_matches_the_cli() {
-    let program = load("bindings.iprop");
+// Every check of bindings.iprop against what ipgen printed for it in `dir`.
+fn matches_the_cli(dir: &Path) {
+    let read = |name: &str| {
+        std::fs::read(dir.join(name)).unwrap_or_else(|error| panic!("{name}: {error}"))
+    };
+    let program = Program::load(&read("bindings.iprop")).unwrap();
     let info = program.info();
     assert_eq!((info.width, info.height, info.origin[0]), (8, 4, 2.0));
     assert_eq!(info.emission, None);
@@ -68,19 +71,11 @@ fn generation_matches_the_cli() {
         .input("amount", InputValue::F32(-0.0))
         .input("offset", InputValue::i32(-7));
     let result = program.generate(&request).unwrap();
-    assert_eq!(result.rgba, bytes("bindings.rgba"));
+    assert_eq!(result.rgba, read("bindings.rgba"));
     assert_eq!((result.width, result.height), (8, 4));
 
-    // Every output and the fuel, bit for bit, as ipgen --float-bits printed them.
-    let cli: Value = serde_json::from_slice(&bytes("bindings.json")).unwrap();
-    assert_eq!(
-        result.stats.fuel_budget,
-        cli["fuel"]["budget"].as_u64().unwrap()
-    );
-    assert_eq!(
-        result.stats.fuel_used,
-        cli["fuel"]["spent"].as_u64().unwrap()
-    );
+    // Every output, bit for bit, as ipgen --float-bits printed them.
+    let cli: Value = serde_json::from_slice(&read("bindings.json")).unwrap();
     let expected = cli["outputs"].as_array().unwrap();
     assert_eq!(result.outputs.len(), expected.len());
     for (output, expected) in result.outputs.iter().zip(expected) {
@@ -122,12 +117,7 @@ fn generation_matches_the_cli() {
     assert_eq!(result.output("marks").unwrap().count, 2);
     assert_eq!(result.output("unset").unwrap().count, 0);
     assert_eq!(result.output("unset").unwrap().point(), None);
-    assert_eq!(
-        result.stats.fuel_budget - result.stats.fuel_remaining,
-        result.stats.fuel_used
-    );
     assert_eq!(result.stats.image_byte_count, 128);
-    assert_eq!(result.stats.work_budget, runtime::DEFAULT_WORK_LIMIT);
     assert!(result.images.is_empty() && result.resources.is_empty());
 
     assert_ne!(
@@ -153,6 +143,54 @@ fn generation_matches_the_cli() {
     // The result owns its data after the program is gone.
     drop(program);
     assert_eq!(result.rgba.len(), 128);
+}
+
+#[test]
+fn generation_matches_the_cli() {
+    matches_the_cli(&fixtures());
+}
+
+// A program compiled by ipc 1.1 keeps the image, outputs and random streams
+// that the 1.1.0 tools printed for it.
+#[test]
+fn a_program_compiled_by_1_1_matches_its_cli() {
+    matches_the_cli(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/compiled-by-1.1"));
+}
+
+#[test]
+fn material_maps_match_the_cli() {
+    let program = load("binding-maps.iprop");
+    let result = program.generate(&Request::seed(5)).unwrap();
+    assert_eq!(result.rgba, bytes("binding-maps.rgba"));
+    let kinds = [
+        (ImageKind::Normal, "normal"),
+        (ImageKind::Roughness, "roughness"),
+        (ImageKind::Metallic, "metallic"),
+        (ImageKind::Ao, "ao"),
+        (ImageKind::Emission, "emission"),
+        (ImageKind::Transmission, "transmission"),
+        (ImageKind::Subsurface, "subsurface"),
+        (ImageKind::Thickness, "thickness"),
+        (ImageKind::Clearcoat, "clearcoat"),
+        (ImageKind::ClearcoatRoughness, "clearcoat_roughness"),
+        (ImageKind::Specular, "specular"),
+        (ImageKind::Anisotropy, "anisotropy"),
+    ];
+    // One image of every kind, in kind order, each with ipgen's bytes.
+    let published: Vec<ImageKind> = result.images.iter().map(|image| image.kind).collect();
+    assert_eq!(published, kinds.map(|(kind, _)| kind));
+    for (image, (_, name)) in result.images.iter().zip(kinds) {
+        assert_eq!(
+            image.rgba,
+            bytes(&format!("binding-maps.{name}.rgba")),
+            "{name}"
+        );
+        assert_eq!(
+            (image.width, image.height),
+            (result.width, result.height),
+            "{name}"
+        );
+    }
 }
 
 #[test]
@@ -356,29 +394,12 @@ fn a_derived_normal_map_is_opt_in() {
         );
         assert_eq!(normal.rgba, bytes(&format!("{name}.normal.rgba")));
         assert_eq!((normal.width, normal.height), (8, 4));
-        // The image, outputs and fuel stay; the derivation spends work.
+        // The image and outputs stay.
         assert_eq!(
             (&result.rgba, &result.outputs),
             (&plain.rgba, &plain.outputs)
         );
-        assert_eq!(result.stats.fuel_used, plain.stats.fuel_used);
-        assert!(result.stats.work_used > plain.stats.work_used);
     }
-    let request = Request::seed(5).derive_normal(DerivedNormal::default());
-    let used = program.generate(&request).unwrap().stats.work_used;
-    assert_eq!(
-        program
-            .generate(&request.clone().work_limit(used))
-            .unwrap()
-            .stats
-            .work_remaining,
-        0
-    );
-    let error = program.generate(&request.work_limit(used - 1)).unwrap_err();
-    assert_eq!(
-        (error.reason, error.stage),
-        (reason::WORK_EXHAUSTED, stage::EXECUTE)
-    );
 
     for settings in [
         DerivedNormal::new(-1.0, 0.0, 0.0),
@@ -527,10 +548,8 @@ fn part_outputs_match_the_cpp_and_c_api_reference() {
             "{}: the result owns its resources",
             case.name
         );
-        let stats = result.stats;
-        assert_eq!(stats.fuel_used, stats.fuel_budget - stats.fuel_remaining);
         assert_eq!(
-            stats.output_element_count,
+            result.stats.output_element_count,
             result
                 .outputs
                 .iter()
@@ -543,43 +562,44 @@ fn part_outputs_match_the_cpp_and_c_api_reference() {
 }
 
 #[test]
-fn limits_keep_results_exact() {
+fn a_timeout_keeps_results_exact_or_cancels() {
     for case in part_cases() {
         let program =
             Program::load(&std::fs::read(case.directory.join("root.iprop")).unwrap()).unwrap();
         let request = Request::seed(case.seed).size(case.size[0], case.size[1]);
         let reference = program.generate(&request).unwrap();
-        let used = reference.stats.work_used;
-        assert!(used > 0);
-        assert_eq!(reference.stats.work_budget, runtime::DEFAULT_WORK_LIMIT);
-        let exact = program
-            .generate(
-                &request
-                    .clone()
-                    .work_limit(used)
-                    .timeout(Duration::from_secs(60)),
-            )
+        let timed = program
+            .generate(&request.clone().timeout(Duration::from_secs(60)))
             .unwrap();
-        assert_eq!(exact.stats.work_remaining, 0, "{}", case.name);
-        assert_eq!(exact.stats.fuel_used, reference.stats.fuel_used);
-        assert!(observe(&exact) == observe(&reference), "{}", case.name);
-        for (limited, code) in [
-            (request.clone().work_limit(used - 1), reason::WORK_EXHAUSTED),
-            (
-                request.clone().timeout(Duration::from_nanos(1)),
-                reason::DEADLINE_EXCEEDED,
-            ),
-        ] {
-            let error = program.generate(&limited).unwrap_err();
-            assert_eq!(
-                (error.reason, error.stage),
-                (code, stage::EXECUTE),
-                "{}",
-                case.name
-            );
-        }
+        assert!(observe(&timed) == observe(&reference), "{}", case.name);
+        // The runtime polls when the generation starts, so a timeout that has
+        // passed cancels before the program runs.
+        let error = program
+            .generate(&request.clone().timeout(Duration::ZERO))
+            .unwrap_err();
+        assert_eq!(
+            (error.reason, error.stage),
+            (reason::CANCELLED, stage::EXECUTE),
+            "{}",
+            case.name
+        );
         assert!(observe(&program.generate(&request).unwrap()) == observe(&reference));
     }
+}
+
+#[test]
+fn a_timeout_stops_a_long_generation() {
+    let program = load("execution-slow.iprop");
+    let start = Instant::now();
+    let error = program
+        .generate(&Request::seed(0).timeout(Duration::from_millis(20)))
+        .unwrap_err();
+    assert_eq!(
+        (error.reason, error.stage),
+        (reason::CANCELLED, stage::EXECUTE)
+    );
+    assert!(error.pc.is_some(), "cancelled inside the running scan");
+    assert!(start.elapsed() < Duration::from_secs(10));
 }
 
 #[test]
@@ -592,13 +612,20 @@ fn a_token_cancels_from_another_thread() {
         std::thread::sleep(Duration::from_millis(10));
         remote.cancel();
     });
+    // The timeout only keeps a broken token from hanging the test: it would
+    // stop the scan after a minute, and the elapsed time would show it.
+    let start = Instant::now();
     let error = program
         .generate(
             &Request::seed(0)
-                .work_limit(1_000_000_000)
+                .timeout(Duration::from_secs(60))
                 .cancellation(token.clone()),
         )
         .unwrap_err();
+    assert!(
+        start.elapsed() < Duration::from_secs(30),
+        "the token did not stop the scan"
+    );
     canceller.join().unwrap();
     assert_eq!(
         (error.reason, error.stage),

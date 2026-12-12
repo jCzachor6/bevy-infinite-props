@@ -1,4 +1,4 @@
-//! The declarations of `iprop.h` (Infinite Props 1.1.0: C API 0.7, ABI 0.5)
+//! The declarations of `iprop.h` (Infinite Props 2.0.0: C API 0.8, ABI 0.6)
 //! that this crate calls. Records mirror the header field for field; the unit
 //! test at the end pins every size and offset to what a C compiler gives.
 
@@ -73,7 +73,6 @@ pub struct ProgramInfoEx {
     pub size_y: u32,
     pub origin_x: f32,
     pub origin_y: f32,
-    pub fuel: u64,
     pub has_emission: u32,
     pub emission_color: Color,
     pub emission_offset_x: f32,
@@ -129,29 +128,15 @@ pub enum Cancellation {}
 pub struct ExecutionLimitsEx {
     pub struct_size: u32,
     pub flags: u32,
-    pub work_limit: u64,
-    pub timeout_ns: u64,
     pub cancellation: *const Cancellation,
     pub poll: Option<unsafe extern "C" fn(*mut c_void) -> u32>,
     pub poll_context: *mut c_void,
 }
 
 #[repr(C)]
-pub struct WorkStatsEx {
-    pub struct_size: u32,
-    pub flags: u32,
-    pub work_budget: u64,
-    pub work_remaining: u64,
-    pub work_used: u64,
-}
-
-#[repr(C)]
 pub struct ResultStatsEx {
     pub struct_size: u32,
     pub flags: u32,
-    pub fuel_budget: u64,
-    pub fuel_remaining: u64,
-    pub fuel_used: u64,
     pub image_byte_count: u64,
     pub output_element_count: u64,
 }
@@ -282,6 +267,17 @@ pub struct RegionInfoEx {
 }
 
 pub const AUX_IMAGE_NORMAL: u32 = 1;
+pub const AUX_IMAGE_ROUGHNESS: u32 = 2;
+pub const AUX_IMAGE_METALLIC: u32 = 3;
+pub const AUX_IMAGE_AO: u32 = 4;
+pub const AUX_IMAGE_EMISSION: u32 = 5;
+pub const AUX_IMAGE_TRANSMISSION: u32 = 6;
+pub const AUX_IMAGE_SUBSURFACE: u32 = 7;
+pub const AUX_IMAGE_THICKNESS: u32 = 8;
+pub const AUX_IMAGE_CLEARCOAT: u32 = 9;
+pub const AUX_IMAGE_CLEARCOAT_ROUGHNESS: u32 = 10;
+pub const AUX_IMAGE_SPECULAR: u32 = 11;
+pub const AUX_IMAGE_ANISOTROPY: u32 = 12;
 pub const AUX_IMAGE_AUTHORED: u32 = 1;
 pub const AUX_IMAGE_DERIVED: u32 = 2;
 
@@ -400,11 +396,6 @@ unsafe extern "C" {
     pub fn iprop_result_query_stats(
         result: *const ResultHandle,
         out: *mut ResultStatsEx,
-        error: *mut ErrorEx,
-    ) -> Status;
-    pub fn iprop_result_query_work(
-        result: *const ResultHandle,
-        out: *mut WorkStatsEx,
         error: *mut ErrorEx,
     ) -> Status;
     pub fn iprop_result_output_count(

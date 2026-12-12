@@ -1,3 +1,3 @@
-Made by scripts/fixtures.sh from Infinite Props v1.1.0: backends/test/prepare-bindings.py
-of the tag, run with ipc and ipgen of iprop-1.1.0-macos-arm64.tar.gz
-(sha256 2e5fb9236b1dd3b6a1b31756fb1445365875739582edb38695b4e1e22308edda).
+Made by scripts/fixtures.sh from Infinite Props v2.0.0: backends/test/prepare-bindings.py
+of the tag, run with ipc and ipgen of iprop-2.0.0-macos-arm64.tar.gz
+(sha256 0b6e9d242dfd82c3e23c0573cdc45c0c91f8407fb702fc6356fbf7e29648ca50).

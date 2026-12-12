@@ -11,11 +11,14 @@ use infinite_props::{InputValue, Program, Request};
 
 let program = Program::load(&std::fs::read("relief.iprop")?)?;
 let prop = program.generate(&Request::seed(42).input("stone", InputValue::rgb(120, 110, 100)))?;
-println!("{}x{} pixels, {} fuel", prop.width, prop.height, prop.stats.fuel_used);
+println!("{}x{} pixels, {} outputs", prop.width, prop.height, prop.outputs.len());
 # Ok::<(), Box<dyn std::error::Error>>(())
 ```
 
 The image is `prop.rgba`: tight RGBA8 rows from the top, sRGB with straight alpha.
+`prop.images` holds the maps beside it, such as the normal map and the material maps,
+by `ImageKind`. A generation runs until the program ends; `Request::timeout` and
+`Request::cancellation` stop it earlier.
 
 For Bevy, use [`bevy_infinite_props`](https://crates.io/crates/bevy_infinite_props), which
 loads `.iprop` assets and draws them on sprites and lit quads. It re-exports this crate as
@@ -23,7 +26,8 @@ loads `.iprop` assets and draws them on sprites and lit quads. It re-exports thi
 
 ## Building
 
-The runtime is C++20 (Infinite Props 1.1.0: C API 0.7, ABI 0.5). Its sources are part of
+The runtime is C++20 (Infinite Props 2.0.0: C API 0.8, ABI 0.6). It reads programs
+compiled by `ipc` 1.0 to 2.0. Its sources are part of
 this crate and Cargo compiles them with the system's C++ compiler (GCC, Clang or MSVC),
 with the floating-point rules of the official release. zlib comes from
 [`libz-sys`](https://crates.io/crates/libz-sys). The runtime is always built optimized.

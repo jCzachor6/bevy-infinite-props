@@ -120,7 +120,7 @@ fn a_sprite_shows_what_the_cli_drew() {
         result.local([rect[0], rect[1]]),
         Vec2::new(1.0 - info.origin[0], info.origin[1] - 2.0)
     );
-    assert_eq!(result.stats.fuel_used, 76);
+    assert_eq!(result.stats.image_byte_count, 128);
 }
 
 #[test]
@@ -215,7 +215,7 @@ fn a_new_request_cancels_the_running_one() {
         .resource::<AssetServer>()
         .load::<IpropProgram>("execution-slow.iprop");
     // Without cancellation this scan runs for a long time.
-    let slow = Request::seed(0).work_limit(u64::MAX);
+    let slow = Request::seed(0);
     let entity = app.world_mut().spawn(IpropSprite::new(program, slow)).id();
     let start = Instant::now();
     for _ in 0..20 {
@@ -244,6 +244,39 @@ fn a_new_request_cancels_the_running_one() {
         start.elapsed() < Duration::from_secs(10),
         "the first generation was not cancelled"
     );
+}
+
+#[test]
+fn removing_the_source_cancels_its_generation() {
+    let mut app = app();
+    let program = app
+        .world()
+        .resource::<AssetServer>()
+        .load::<IpropProgram>("execution-slow.iprop");
+    let slow = app
+        .world_mut()
+        .spawn(IpropSprite::new(program.clone(), Request::seed(0)))
+        .id();
+    for _ in 0..20 {
+        app.update();
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    assert!(
+        generated(app.world(), slow).is_none(),
+        "the slow scan finished too early"
+    );
+    app.world_mut().entity_mut(slow).remove::<IpropSprite>();
+    // Generations of one program run one at a time: this one waits for the
+    // slow scan unless removing its source cancelled it.
+    let start = Instant::now();
+    let quick = Request::seed(0).input("enabled", InputValue::i32(0));
+    let entity = app.world_mut().spawn(IpropSprite::new(program, quick)).id();
+    run_until(&mut app, entity, |world| generated(world, entity).is_some());
+    assert!(
+        start.elapsed() < Duration::from_secs(10),
+        "the abandoned generation was not cancelled"
+    );
+    assert!(generated(app.world(), slow).is_none());
 }
 
 #[test]
@@ -303,7 +336,7 @@ fn sprites_generate_in_parallel_and_match_the_runtime() {
         );
         assert_eq!(result.outputs, expected.outputs);
     }
-    assert_eq!(runtime::library().product, [1, 1, 0]);
+    assert_eq!(runtime::library().product, [2, 0, 0]);
 }
 
 #[cfg(feature = "pbr")]

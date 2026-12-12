@@ -7,8 +7,8 @@ use bevy::pbr::{MeshMaterial3d, StandardMaterial};
 use bevy::prelude::*;
 
 use crate::plugin::{
-    Generating, IpropGenerated, IpropProgram, IpropSampler, Source, color_image, data_image,
-    request_changed, request_reloaded, start, take_finished,
+    Generating, IpropGenerated, IpropProgram, IpropSampler, Source, abandoned, color_image,
+    data_image, request_changed, request_reloaded, start, take_finished,
 };
 use crate::runtime::{DerivedNormal, Request};
 
@@ -16,6 +16,7 @@ pub(crate) fn build(app: &mut App) {
     app.add_systems(
         Update,
         (
+            abandoned::<IpropQuad>,
             request_changed::<IpropQuad>,
             request_reloaded::<IpropQuad>,
             start::<IpropQuad>,

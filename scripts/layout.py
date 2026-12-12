@@ -19,7 +19,7 @@ C_NAMES = {
     "ErrorEx": "iprop_error_ex", "LibraryInfoEx": "iprop_library_info_ex", "ProgramInfoEx": "iprop_program_info_ex",
     "InputInfoEx": "iprop_input_info_ex", "ParameterValueEx": "iprop_parameter_value_ex",
     "GenerateOptionsEx": "iprop_generate_options_ex", "ExecutionLimitsEx": "iprop_execution_limits_ex",
-    "WorkStatsEx": "iprop_work_stats_ex", "ResultStatsEx": "iprop_result_stats_ex", "ImageViewEx": "iprop_image_view_ex",
+    "ResultStatsEx": "iprop_result_stats_ex", "ImageViewEx": "iprop_image_view_ex",
     "ResultOutputViewEx": "iprop_result_output_view_ex", "OutputSlotEx": "iprop_output_slot_ex",
     "PartSnapshotEx": "iprop_part_snapshot_ex", "ResourceInfoEx": "iprop_resource_info_ex",
     "RingInfoEx": "iprop_ring_info_ex", "RegionInfoEx": "iprop_region_info_ex",

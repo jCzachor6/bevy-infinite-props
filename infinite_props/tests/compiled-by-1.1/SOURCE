@@ -1,0 +1,4 @@
+Kept from the fixtures that scripts/fixtures.sh made for Infinite Props v1.1.0:
+bindings.iprop compiled by ipc 1.1.0, with the image (bindings.rgba) and the
+ipgen --float-bits report (bindings.json) of the 1.1.0 tools. A newer runtime
+must reproduce them; scripts/fixtures.sh does not touch this folder.

@@ -58,6 +58,7 @@ impl Plugin for IpropPlugin {
             .add_systems(
                 Update,
                 (
+                    abandoned::<IpropSprite>,
                     request_changed::<IpropSprite>,
                     request_reloaded::<IpropSprite>,
                     start::<IpropSprite>,
@@ -223,7 +224,7 @@ pub struct IpropGenerated {
     pub outputs: Vec<Output>,
     /// The resources part outputs refer to.
     pub resources: Vec<Resource>,
-    /// Fuel and work the generation spent.
+    /// The generation's counters.
     pub stats: Stats,
     /// The image size in pixels.
     pub size: UVec2,
@@ -307,6 +308,17 @@ pub(crate) struct Generating<C> {
 impl<C> Drop for Generating<C> {
     fn drop(&mut self) {
         self.cancel.cancel();
+    }
+}
+
+// An entity that lost its source drops its generation, which cancels the native
+// call: nothing else would stop a program that never ends.
+pub(crate) fn abandoned<C: Source>(
+    mut commands: Commands,
+    orphans: Query<Entity, (With<Generating<C>>, Without<C>)>,
+) {
+    for entity in &orphans {
+        commands.entity(entity).remove::<Generating<C>>();
     }
 }
 

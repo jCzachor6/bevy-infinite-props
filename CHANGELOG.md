@@ -1,5 +1,29 @@
 # Changelog
 
+## 2.0.0 (2026-12-12)
+
+Infinite Props 2.0 in Bevy 0.20, for both crates. Programs compiled by `ipc` 1.0
+and 1.1 keep their images, outputs and random streams; programs compiled by 2.0
+need this version.
+
+- The runtime of Infinite Props 2.0.0 (C API 0.8, ABI 0.6), checked bit for bit
+  against the official 2.0.0 tools.
+- Nothing limits how long a program runs, as in the runtime itself. Fuel, the
+  work limit and their counters are gone: `Limits::work_limit`,
+  `Request::work_limit`, `DEFAULT_WORK_LIMIT`, the `fuel_*` and `work_*` fields
+  of `Stats`, `ProgramInfo::fuel`, and the reasons `FUEL_EXHAUSTED`,
+  `WORK_EXHAUSTED` and `DEADLINE_EXCEEDED`.
+- `Request::timeout` stays. It now cancels the generation through the runtime's
+  poll, so the error is `reason::CANCELLED`.
+- `ImageKind` names the material maps a 2.0 program can publish beside its
+  image: roughness, metallic, AO, emission, transmission, subsurface, thickness,
+  clearcoat, clearcoat roughness, specular and anisotropy. They are in
+  `Generated::images`; `IpropQuad` still uses only the normal map.
+- Removing `IpropSprite` or `IpropQuad` while it generates cancels the
+  generation, which used to run to its end.
+- Both crates link the native library `iprop`, so a build cannot mix 1.x and
+  2.x of them.
+
 ## 1.1.0 (2026-12-10)
 
 - The engine-free runtime is now its own crate, `infinite_props` 1.1.0, in this

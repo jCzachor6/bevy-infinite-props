@@ -12,7 +12,7 @@
 # SHA256SUMS. Needs curl, python3 and a macOS or Linux machine.
 set -euo pipefail
 
-TAG=v1.1.0
+TAG=v2.0.0
 VERSION=${TAG#v}
 REPO_URL=https://github.com/jCzachor6/infinite-props.git
 RELEASE=https://github.com/jCzachor6/infinite-props/releases/download/$TAG
@@ -65,6 +65,7 @@ for file in bindings.iprop bindings.rgba bindings.json binding-normal.iprop bind
     backend-empty-values.iprop backend-normalized-names.iprop part-bindings.json; do
     cp "$out/$file" "$DEST/"
 done
+cp "$out/binding-maps.iprop" "$out/binding-maps.rgba" "$out"/binding-maps.*.rgba "$DEST/"
 for directory in "$out"/part-binding-*; do
     name="$(basename "$directory")"
     mkdir -p "$DEST/$name"
