@@ -1,4 +1,4 @@
-//! The declarations of `iprop.h` (Infinite Props 2.0.0: C API 0.8, ABI 0.6)
+//! The declarations of `iprop.h` (Infinite Props 2.1.0: C API 0.9, ABI 0.6)
 //! that this crate calls. Records mirror the header field for field; the unit
 //! test at the end pins every size and offset to what a C compiler gives.
 
@@ -317,6 +317,60 @@ pub struct DerivedNormalEx {
     pub detail: f32,
 }
 
+#[repr(C)]
+pub struct MeshContractEx {
+    pub struct_size: u32,
+    pub flags: u32,
+    pub has_contract: u32,
+    pub region_count: u32,
+    pub draw_count: u32,
+}
+
+#[repr(C)]
+pub struct MeshRegionInfoEx {
+    pub struct_size: u32,
+    pub flags: u32,
+    pub region_index: u32,
+    pub optional: u32,
+    pub name: Utf8View,
+}
+
+#[repr(C)]
+pub struct MeshDrawInfoEx {
+    pub struct_size: u32,
+    pub flags: u32,
+    pub draw_index: u32,
+    pub region_index: u32,
+    pub width: u32,
+    pub height: u32,
+}
+
+// The two leaf records of a host mesh are frozen: they carry no struct_size.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct MeshTriangle {
+    pub triangle_index: u32,
+    pub local_uv: [f32; 6],
+}
+
+#[repr(C)]
+pub struct MeshRegion {
+    pub name: Utf8View,
+    pub triangles: *const MeshTriangle,
+    pub triangle_count: u64,
+}
+
+#[repr(C)]
+pub struct MeshEx {
+    pub struct_size: u32,
+    pub flags: u32,
+    pub indices: *const u32,
+    pub index_count: u64,
+    pub global_uvs: *const f32,
+    pub regions: *const MeshRegion,
+    pub region_count: u32,
+}
+
 pub enum Program {}
 pub enum Parameters {}
 pub enum ResultHandle {}
@@ -358,6 +412,23 @@ unsafe extern "C" {
         out: *mut AuxImageInfoEx,
         error: *mut ErrorEx,
     ) -> Status;
+    pub fn iprop_program_mesh_contract(
+        program: *const Program,
+        out: *mut MeshContractEx,
+        error: *mut ErrorEx,
+    ) -> Status;
+    pub fn iprop_program_mesh_region_get(
+        program: *const Program,
+        region_index: u32,
+        out: *mut MeshRegionInfoEx,
+        error: *mut ErrorEx,
+    ) -> Status;
+    pub fn iprop_program_mesh_draw_get(
+        program: *const Program,
+        draw_index: u32,
+        out: *mut MeshDrawInfoEx,
+        error: *mut ErrorEx,
+    ) -> Status;
 
     pub fn iprop_parameters_create(
         program: *const Program,
@@ -377,12 +448,13 @@ unsafe extern "C" {
     pub fn iprop_cancellation_is_cancelled(token: *const Cancellation) -> u32;
     pub fn iprop_cancellation_free(token: *mut Cancellation);
 
-    pub fn iprop_generate_derived_normal(
+    pub fn iprop_generate_mesh(
         program: *const Program,
         options: *const GenerateOptionsEx,
         parameters: *const Parameters,
         limits: *const ExecutionLimitsEx,
         derived: *const DerivedNormalEx,
+        mesh: *const MeshEx,
         out: *mut *mut ResultHandle,
         error: *mut ErrorEx,
     ) -> Status;

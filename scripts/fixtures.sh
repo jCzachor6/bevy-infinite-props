@@ -2,8 +2,7 @@
 # Rebuilds tests/fixtures with the official tools of the vendored release: the
 # shared host-binding fixtures of Infinite Props (backends/test/prepare-bindings.py),
 # rendered by the release's own ipc and ipgen, which every binding is checked
-# against. Also compiles the example props in assets/props from the release's
-# open examples (examples/language, CC-BY-4.0).
+# against.
 #
 #   scripts/fixtures.sh [SOURCE]
 #
@@ -12,7 +11,7 @@
 # SHA256SUMS. Needs curl, python3 and a macOS or Linux machine.
 set -euo pipefail
 
-TAG=v2.0.0
+TAG=v2.1.0
 VERSION=${TAG#v}
 REPO_URL=https://github.com/jCzachor6/infinite-props.git
 RELEASE=https://github.com/jCzachor6/infinite-props/releases/download/$TAG
@@ -51,8 +50,7 @@ else
     repo="$work/repo"
 fi
 mkdir -p "$work/tree"
-git -C "$repo" archive "$TAG" backends/test backends/capi/test tests/fixtures examples/language |
-    tar -x -C "$work/tree"
+git -C "$repo" archive "$TAG" backends/test backends/capi/test tests/fixtures | tar -x -C "$work/tree"
 
 out="$work/out"
 python3 "$work/tree/backends/test/prepare-bindings.py" "$tools" "$out" >/dev/null
@@ -62,7 +60,7 @@ mkdir -p "$DEST"
 for file in bindings.iprop bindings.rgba bindings.json binding-normal.iprop binding-normal.rgba \
     binding-normal.normal.rgba bindings-derived.normal.rgba bindings-derived-custom.normal.rgba \
     binding-trap.iprop binding-unicode.iprop execution-slow.iprop backend-raw-values.iprop \
-    backend-empty-values.iprop backend-normalized-names.iprop part-bindings.json; do
+    backend-empty-values.iprop backend-normalized-names.iprop part-bindings.json binding-mesh.iprop; do
     cp "$out/$file" "$DEST/"
 done
 cp "$out/binding-maps.iprop" "$out/binding-maps.rgba" "$out"/binding-maps.*.rgba "$DEST/"
@@ -76,24 +74,4 @@ Made by scripts/fixtures.sh from Infinite Props $TAG: backends/test/prepare-bind
 of the tag, run with ipc and ipgen of $archive
 (sha256 $actual).
 EOF
-
-PROPS="$ROOT/assets/props"
-examples="$work/tree/examples/language"
-rm -rf "$PROPS"
-mkdir -p "$PROPS/parts" "$PROPS/materials"
-for name in material-tree relief relief-parts stone-wall gap-bevel; do
-    cp "$examples/$name.ips" "$PROPS/"
-    "$tools/ipc" "$examples/$name.ips" -o "$PROPS/$name.iprop" >/dev/null
-done
-cp "$examples/parts/relief-wing.ips" "$PROPS/parts/"
-cp "$examples/materials/forest.ips" "$PROPS/materials/"
-cat >"$PROPS/README.md" <<EOF
-# Example props
-
-The \`.ips\` files here are unmodified copies of open examples from
-[Infinite Props](https://github.com/jCzachor6/infinite-props) $TAG (\`examples/language/\`),
-© jakubczachor, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-The \`.iprop\` files are compiled from them with \`ipc\` of $archive.
-\`scripts/fixtures.sh\` makes them; they are not part of the published crate.
-EOF
-echo "fixtures and example props from $archive"
+echo "fixtures from $archive"

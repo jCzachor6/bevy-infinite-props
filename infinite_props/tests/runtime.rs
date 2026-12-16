@@ -1,5 +1,5 @@
 //! The runtime against the shared host-binding fixtures of Infinite Props
-//! 1.1.0, rendered by the release's own ipc and ipgen (scripts/fixtures.sh).
+//! 2.1.0, rendered by the release's own ipc and ipgen (scripts/fixtures.sh).
 //! The assertions follow the Python binding's tests, so this crate answers
 //! exactly as every other binding does.
 
@@ -8,8 +8,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use infinite_props::{
-    self as runtime, Cancellation, DeclaredImage, DerivedNormal, Generated, ImageKind, ImageSource,
-    InputValue, OutputKind, Program, Request, ResourceKind, reason, stage, status,
+    self as runtime, Cancellation, DeclaredImage, DerivedNormal, Generated, HostMesh,
+    HostMeshTriangle, ImageKind, ImageSource, InputValue, OutputKind, Program, Request,
+    ResourceKind, reason, stage, status,
 };
 use serde_json::{Value, json};
 
@@ -30,13 +31,14 @@ fn bits(values: &[f32]) -> Vec<u32> {
 }
 
 #[test]
-fn the_library_is_infinite_props_2_0_0() {
+fn the_library_is_infinite_props_2_1_0() {
     let library = runtime::library();
-    assert_eq!(library.product, [2, 0, 0]);
-    assert_eq!(library.api, [0, 8]);
+    assert_eq!(library.product, [2, 1, 0]);
+    assert_eq!(library.api, [0, 9]);
     assert_eq!(library.abi, [0, 6]);
-    // Cancellation, auxiliary images, derived normal maps and material maps.
-    for bit in [20, 21, 22, 23] {
+    // Cancellation, auxiliary images, derived normal maps, material maps and
+    // mesh regions.
+    for bit in [20, 21, 22, 23, 24] {
         assert_ne!(library.capabilities & (1 << bit), 0, "capability bit {bit}");
     }
 }
@@ -645,4 +647,127 @@ fn a_token_cancels_from_another_thread() {
     assert_eq!(reference.width, 1);
     drop(token);
     assert_eq!(program.generate(&quick).unwrap().rgba, reference.rgba);
+}
+
+// A region's whole canvas on two triangles.
+const CANVAS: [[[f32; 2]; 3]; 2] = [
+    [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0]],
+    [[0.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
+];
+
+// The image UVs of two triangles over u in [x0, x1].
+fn quad(x0: f32, x1: f32) -> [[f32; 2]; 6] {
+    [
+        [x0, 0.0],
+        [x1, 0.0],
+        [x1, 1.0],
+        [x0, 0.0],
+        [x1, 1.0],
+        [x0, 1.0],
+    ]
+}
+
+// The mesh of binding-mesh.ips: `left` on the left half of the image and
+// `right` over `right`, each of the named regions on a quad of its own.
+fn host_mesh(regions: &[&str], right: [f32; 2]) -> HostMesh {
+    let uvs = [quad(0.0, 0.5), quad(right[0], right[1])].concat();
+    let mut mesh = HostMesh::new((0..12).collect(), uvs);
+    for (first, name) in [(0, "left"), (2, "right")] {
+        if regions.contains(&name) {
+            let triangles = [0, 1].map(|at| HostMeshTriangle {
+                index: first + at,
+                uvs: CANVAS[at as usize],
+            });
+            mesh = mesh.region(name, triangles.to_vec());
+        }
+    }
+    mesh
+}
+
+#[test]
+fn the_mesh_contract_lists_regions_and_draws_in_source_order() {
+    let program = load("binding-mesh.iprop");
+    let contract = program.mesh().unwrap();
+    let regions: Vec<(&str, bool)> = contract
+        .regions
+        .iter()
+        .map(|region| (region.name.as_str(), region.optional))
+        .collect();
+    assert_eq!(regions, [("left", false), ("right", true)]);
+    let draws: Vec<(u32, Option<[u32; 2]>)> = contract
+        .draws
+        .iter()
+        .map(|draw| (draw.region, draw.size))
+        .collect();
+    assert_eq!(draws, [(0, None), (1, Some([2, 2]))]);
+    assert_eq!(load("bindings.iprop").mesh(), None);
+}
+
+// ipgen takes no host mesh, so the pixels are pinned as every binding pins
+// them: the left half red with a roughness of 0x40, the right half green with
+// the roughness background.
+#[test]
+fn each_region_paints_its_half_of_the_image_and_the_map() {
+    let program = load("binding-mesh.iprop");
+    let whole = Request::seed(3).mesh(host_mesh(&["left", "right"], [0.5, 1.0]));
+    let result = program.generate(&whole).unwrap();
+    assert_eq!((result.width, result.height), (8, 4));
+    let rough = result
+        .images
+        .iter()
+        .find(|image| image.kind == ImageKind::Roughness)
+        .unwrap();
+    let pixels = result.rgba.as_chunks::<4>().0.iter();
+    for (at, (pixel, roughness)) in pixels.zip(rough.rgba.as_chunks::<4>().0).enumerate() {
+        let (red, green) = ([255, 0, 0, 255], [0, 255, 0, 255]);
+        let (dull, background) = ([0x40, 0x40, 0x40, 255], [255; 4]);
+        let left = at % 8 < 4;
+        assert_eq!(*pixel, if left { red } else { green }, "pixel {at}");
+        assert_eq!(*roughness, if left { dull } else { background }, "map {at}");
+    }
+
+    // Without the optional region its half stays empty.
+    let half = Request::seed(0)
+        .mesh(host_mesh(&["left"], [0.5, 1.0]))
+        .derive_normal(DerivedNormal::default());
+    let half = program.generate(&half).unwrap();
+    assert_eq!((half.rgba[3], half.rgba[(8 + 6) * 4 + 3]), (255, 0));
+    assert!(half.normal().is_some());
+}
+
+#[test]
+fn mesh_errors_are_argument_errors() {
+    let program = load("binding-mesh.iprop");
+    let overlapping = host_mesh(&["left", "right"], [0.0, 0.5]);
+    let short = HostMesh::new(vec![0, 1, 2], vec![[0.0, 0.0]]);
+    for (request, message) in [
+        (
+            Request::seed(0),
+            "mesh region 'left' is required but was not supplied",
+        ),
+        (
+            Request::seed(0).mesh(overlapping),
+            "cover the same atlas texel",
+        ),
+        (
+            Request::seed(0).mesh(short),
+            "a mesh needs one UV per index",
+        ),
+    ] {
+        let error = program.generate(&request).unwrap_err();
+        assert!(error.message.contains(message), "{error}");
+        assert_eq!(
+            (error.status, error.reason, error.stage),
+            (status::ARGUMENT, reason::INVALID_ARGUMENT, stage::ARGUMENTS),
+            "{message}"
+        );
+    }
+    let mesh = host_mesh(&["left", "right"], [0.5, 1.0]);
+    let error = load("bindings.iprop")
+        .generate(&Request::seed(0).mesh(mesh))
+        .unwrap_err();
+    assert!(
+        error.message.contains("does not enable mesh_regions"),
+        "{error}"
+    );
 }

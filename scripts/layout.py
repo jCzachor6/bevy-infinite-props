@@ -24,7 +24,9 @@ C_NAMES = {
     "PartSnapshotEx": "iprop_part_snapshot_ex", "ResourceInfoEx": "iprop_resource_info_ex",
     "RingInfoEx": "iprop_ring_info_ex", "RegionInfoEx": "iprop_region_info_ex",
     "AuxImageInfoEx": "iprop_aux_image_info_ex", "AuxImageViewEx": "iprop_aux_image_view_ex",
-    "DerivedNormalEx": "iprop_derived_normal_ex",
+    "DerivedNormalEx": "iprop_derived_normal_ex", "MeshContractEx": "iprop_mesh_contract_ex",
+    "MeshRegionInfoEx": "iprop_mesh_region_info_ex", "MeshDrawInfoEx": "iprop_mesh_draw_info_ex",
+    "MeshTriangle": "iprop_mesh_triangle", "MeshRegion": "iprop_mesh_region", "MeshEx": "iprop_mesh_ex",
 }
 # Rust cannot name a field `type`.
 C_FIELDS = {"kind": {"InputInfoEx": "type", "ParameterValueEx": "type"}}

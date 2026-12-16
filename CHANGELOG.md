@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.1.0 (2026-12-16)
+
+Infinite Props 2.1 in Bevy 0.20, for both crates. Programs compiled by `ipc` 1.0
+to 2.0 keep their images, outputs and random streams; a program that enables
+mesh regions needs this version.
+
+- The runtime of Infinite Props 2.1.0 (C API 0.9, ABI 0.6), checked bit for bit
+  against the official 2.1.0 tools.
+- Mesh regions. `Program::mesh` reports the regions and regional draws a
+  program declares, as a `MeshContract`. `Request::mesh` supplies the
+  `HostMesh` whose regions it paints; the image, with its maps, is then the
+  atlas the mesh's UVs address.
+- The examples and their props left the repository, and the examples the
+  published `bevy_infinite_props` crate.
+
 ## 2.0.0 (2026-12-12)
 
 Infinite Props 2.0 in Bevy 0.20, for both crates. Programs compiled by `ipc` 1.0

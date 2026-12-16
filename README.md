@@ -19,6 +19,7 @@ runs the official runtime inside a Bevy app:
 | ------------------- | ---- | -------------------------- | ------------------- |
 | 1.0, 1.1            | 0.20 | 1.1.0 (C API 0.7, ABI 0.5) | `ipc` 1.0 and 1.1   |
 | 2.0                 | 0.20 | 2.0.0 (C API 0.8, ABI 0.6) | `ipc` 1.0 to 2.0    |
+| 2.1                 | 0.20 | 2.1.0 (C API 0.9, ABI 0.6) | `ipc` 1.0 to 2.1    |
 
 ## Installing
 
@@ -140,6 +141,32 @@ println!("{}x{} pixels, {} outputs", prop.width, prop.height, prop.outputs.len()
 `color_image` and `data_image` turn its images into Bevy `Image`s for games
 that place props themselves.
 
+## Mesh regions
+
+A program that enables `mesh_regions` paints the named regions of a mesh: each
+`draw(region)` draws on a canvas of its own, which the runtime maps into the
+image through the region's triangles. The image, with its maps, is then the
+atlas the mesh's UVs address. `Program::mesh` lists the regions and regional
+draws a program declares, and `Request::mesh` supplies the mesh:
+
+```rust,no_run
+use bevy_infinite_props::runtime::{HostMesh, HostMeshTriangle, Program, Request};
+
+let program = Program::load(&std::fs::read("bottle.iprop")?)?;
+// One triangle: the upper left half of the image and of the canvas of `label`.
+let corners = [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]];
+let label = HostMeshTriangle { index: 0, uvs: corners };
+let mesh = HostMesh::new(vec![0, 1, 2], corners.to_vec()).region("label", vec![label]);
+let atlas = program.generate(&Request::seed(7).mesh(mesh))?;
+# Ok::<(), Box<dyn std::error::Error>>(())
+```
+
+A mesh has three indices per triangle and one UV per index, in index order. A
+Bevy `Mesh` has one UV per vertex, so look each index up in its
+`ATTRIBUTE_UV_0`. `[0, 0]` is the upper left corner of an image and `v` grows
+downward, as in Bevy. `color_image` and `data_image` turn the atlas and its
+maps into `Image`s for the material of your own mesh.
+
 ## Conventions
 
 - **Images** are `Rgba8UnormSrgb` with straight alpha. The plugin samples them
@@ -154,7 +181,7 @@ that place props themselves.
   default).
 - **Determinism.** The runtime is compiled with the same floating-point rules
   as the official release (`-ffp-contract=off`, MSVC `/fp:strict`). This
-  crate's tests check that its output matches the official 2.0.0 tools bit for
+  crate's tests check that its output matches the official 2.1.0 tools bit for
   bit, and that a program compiled by `ipc` 1.1 keeps what the 1.1.0 tools drew,
   on Linux, macOS and Windows.
 
@@ -174,30 +201,17 @@ generation with `reason::CANCELLED`.
 Linux, macOS and Windows, which CI tests. Web (`wasm32`) and mobile targets
 are not supported yet.
 
-## Examples
-
-```sh
-cargo run --release --example sprites
-cargo run --release --example lit --features pbr
-```
-
-`sprites` draws rows of props from seeds (Space or a click for new ones), and
-`lit` shades relief props with a lamp that follows the pointer. Their props are
-in `assets/props`, compiled from open examples of Infinite Props
-([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), see
-`assets/props/README.md`); they are in the repository, not in the published
-crate.
-
 ## Versioning
 
-2.x supports Bevy 0.20 with the Infinite Props 2.0 runtime; 1.x had the 1.1
-runtime. A newer runtime that only adds to what this crate offers comes in a
-minor version. A runtime that takes something away, as 2.0 took fuel and the
-work limit, and a newer Bevy are major versions. Both major versions link the
-same native library (`links = "iprop"`), so one build holds only one of them.
+2.x supports Bevy 0.20 with the Infinite Props 2.0 and 2.1 runtimes; 1.x had the
+1.1 runtime. A newer runtime that only adds to what this crate offers, as 2.1
+added mesh regions, comes in a minor version. A runtime that takes something
+away, as 2.0 took fuel and the work limit, and a newer Bevy are major versions.
+Both major versions link the same native library (`links = "iprop"`), so one
+build holds only one of them.
 
 ## Licence
 
 The [Mozilla Public License 2.0](https://www.mozilla.org/MPL/2.0/) (`LICENSE`), like the runtime it contains
-(`infinite_props/vendor/infinite-props`, from Infinite Props 2.0.0). Your own programs, the
+(`infinite_props/vendor/infinite-props`, from Infinite Props 2.1.0). Your own programs, the
 `.iprop` files compiled from them and everything they generate are yours.

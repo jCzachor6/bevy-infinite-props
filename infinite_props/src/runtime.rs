@@ -230,11 +230,11 @@ fn point(value: ffi::PointValue) -> [f32; 2] {
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Library {
-    /// The Infinite Props release: `[1, 1, 0]`.
+    /// The Infinite Props release: `[2, 1, 0]`.
     pub product: [u32; 3],
-    /// The C API: `[0, 7]`.
+    /// The C API: `[0, 9]`.
     pub api: [u32; 2],
-    /// The C ABI: `[0, 5]`.
+    /// The C ABI: `[0, 6]`.
     pub abi: [u32; 2],
     /// `IPROP_CAP_*` bits of what the runtime implements.
     pub capabilities: u64,
@@ -395,8 +395,110 @@ impl DerivedNormal {
     }
 }
 
+/// One triangle of a [`HostMeshRegion`].
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct HostMeshTriangle {
+    /// The triangle's place in [`HostMesh::indices`], counted in triangles.
+    pub index: u32,
+    /// The `[u, v]` of its three corners on the region's canvas.
+    pub uvs: [[f32; 2]; 3],
+}
+
+/// A named region of a [`HostMesh`]: the triangles one `draw(region)` of the
+/// program paints, each placed on the region's own canvas.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct HostMeshRegion {
+    /// The name the program declares the region with.
+    pub name: String,
+    /// The region's triangles, each at most once.
+    pub triangles: Vec<HostMeshTriangle>,
+}
+
+/// A host mesh for a program with a [`MeshContract`]. The generated image is
+/// the atlas the mesh's UVs address, and every regional draw is mapped into
+/// it through the triangles of its region.
+///
+/// UV `[0, 0]` is an image's upper left corner and `v` grows downward. Every
+/// UV is finite and in `[0, 1]`, region names are unique, and two different
+/// triangles of drawn regions do not cover one pixel of the image.
+#[non_exhaustive]
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct HostMesh {
+    /// Three vertex indices per triangle.
+    pub indices: Vec<u32>,
+    /// One `[u, v]` on the generated image per index, in the same order.
+    pub uvs: Vec<[f32; 2]>,
+    /// The named regions. One the program does not declare is ignored.
+    pub regions: Vec<HostMeshRegion>,
+}
+
+impl HostMesh {
+    /// A mesh without regions yet.
+    pub fn new(indices: Vec<u32>, uvs: Vec<[f32; 2]>) -> Self {
+        HostMesh {
+            indices,
+            uvs,
+            regions: Vec::new(),
+        }
+    }
+
+    /// Adds a region.
+    pub fn region(mut self, name: impl Into<String>, triangles: Vec<HostMeshTriangle>) -> Self {
+        self.regions.push(HostMeshRegion {
+            name: name.into(),
+            triangles,
+        });
+        self
+    }
+}
+
+// The C descriptor of a host mesh and the records it borrows beside the mesh's
+// own buffers. Both must outlive the call that reads the descriptor.
+type MeshRecords = (Vec<Vec<ffi::MeshTriangle>>, Vec<ffi::MeshRegion>);
+
+fn mesh_descriptor(mesh: &HostMesh) -> Result<(ffi::MeshEx, MeshRecords)> {
+    // The library reads two floats per index: it cannot see a shorter buffer.
+    if mesh.uvs.len() != mesh.indices.len() {
+        return Err(Error::argument("a mesh needs one UV per index"));
+    }
+    let triangles: Vec<Vec<ffi::MeshTriangle>> = mesh
+        .regions
+        .iter()
+        .map(|region| {
+            region
+                .triangles
+                .iter()
+                .map(|triangle| {
+                    let [a, b, c] = triangle.uvs;
+                    ffi::MeshTriangle {
+                        triangle_index: triangle.index,
+                        local_uv: [a[0], a[1], b[0], b[1], c[0], c[1]],
+                    }
+                })
+                .collect()
+        })
+        .collect();
+    let mut regions = Vec::with_capacity(mesh.regions.len());
+    for (region, triangles) in mesh.regions.iter().zip(&triangles) {
+        regions.push(ffi::MeshRegion {
+            name: view(&region.name)?,
+            triangles: triangles.as_ptr(),
+            triangle_count: triangles.len() as u64,
+        });
+    }
+    let mut raw = sized!(ffi::MeshEx);
+    raw.indices = mesh.indices.as_ptr();
+    raw.index_count = mesh.indices.len() as u64;
+    raw.global_uvs = mesh.uvs.as_ptr().cast();
+    raw.regions = regions.as_ptr();
+    raw.region_count = u32::try_from(regions.len())
+        .map_err(|_| Error::argument("a mesh has more regions than the C API counts"))?;
+    Ok((raw, (triangles, regions)))
+}
+
 /// What to generate: a seed, the canvas size, inputs by name, a derived
-/// normal map and limits. Inputs the request leaves out keep their defaults.
+/// normal map, a host mesh and limits. Inputs the request leaves out keep
+/// their defaults.
 #[non_exhaustive]
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Request {
@@ -408,6 +510,8 @@ pub struct Request {
     pub inputs: Vec<(String, InputValue)>,
     /// Derive a normal map when the program publishes none.
     pub derive_normal: Option<DerivedNormal>,
+    /// The host mesh whose regions a program with a [`MeshContract`] paints.
+    pub mesh: Option<Arc<HostMesh>>,
     /// A timeout and a cancellation.
     pub limits: Limits,
 }
@@ -436,6 +540,13 @@ impl Request {
     /// Derives a normal map when the program publishes none.
     pub fn derive_normal(mut self, settings: DerivedNormal) -> Self {
         self.derive_normal = Some(settings);
+        self
+    }
+
+    /// Paints the regions of `mesh`. The program must have a
+    /// [`MeshContract`]: any other program refuses a mesh.
+    pub fn mesh(mut self, mesh: impl Into<Arc<HostMesh>>) -> Self {
+        self.mesh = Some(mesh.into());
         self
     }
 
@@ -810,7 +921,7 @@ impl Generated {
 // ---- programs -------------------------------------------------------------------
 
 /// A program's prop emission: a light the binary format can carry. `ipc` 1.0
-/// to 2.0 never writes one.
+/// to 2.1 never writes one.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Emission {
@@ -838,6 +949,39 @@ pub struct ProgramInfo {
     pub container_flags: u32,
 }
 
+/// A region a program paints on a host mesh.
+#[non_exhaustive]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MeshRegionInfo {
+    /// The name a [`HostMeshRegion`] supplies it by.
+    pub name: String,
+    /// Whether the program generates without it. A required region must be
+    /// supplied with triangles; the draws of a missing optional one are
+    /// skipped.
+    pub optional: bool,
+}
+
+/// A regional draw of a program.
+#[non_exhaustive]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MeshDraw {
+    /// The index of its region in [`MeshContract::regions`].
+    pub region: u32,
+    /// The size of its canvas in pixels; `None` is the image's size.
+    pub size: Option<[u32; 2]>,
+}
+
+/// What a program that enables `mesh_regions` paints on a [`HostMesh`]: its
+/// regions and its regional draws, in source order.
+#[non_exhaustive]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MeshContract {
+    /// The regions the program declares.
+    pub regions: Vec<MeshRegionInfo>,
+    /// The regional draws, each on a canvas of its own.
+    pub draws: Vec<MeshDraw>,
+}
+
 /// A loaded, validated `.iprop` program.
 ///
 /// `Program` is `Send` and `Sync`. The C API asks hosts to serialize calls on
@@ -849,6 +993,7 @@ pub struct Program {
     info: ProgramInfo,
     inputs: Vec<Input>,
     images: Vec<DeclaredImage>,
+    mesh: Option<MeshContract>,
     lock: Mutex<()>,
 }
 
@@ -917,6 +1062,7 @@ impl Program {
             },
             inputs: Vec::new(),
             images: Vec::new(),
+            mesh: None,
             lock: Mutex::new(()),
         };
         let handle = raw.as_ptr();
@@ -973,6 +1119,35 @@ impl Program {
                 name: text(image.name),
             });
         }
+
+        let mut contract = sized!(ffi::MeshContractEx);
+        call(|e| unsafe { ffi::iprop_program_mesh_contract(handle, &mut contract, e) })?;
+        if contract.has_contract != 0 {
+            let mut mesh = MeshContract {
+                regions: Vec::new(),
+                draws: Vec::new(),
+            };
+            for index in 0..contract.region_count {
+                let mut region = sized!(ffi::MeshRegionInfoEx);
+                call(|e| unsafe {
+                    ffi::iprop_program_mesh_region_get(handle, index, &mut region, e)
+                })?;
+                mesh.regions.push(MeshRegionInfo {
+                    name: text(region.name),
+                    optional: region.optional != 0,
+                });
+            }
+            for index in 0..contract.draw_count {
+                let mut draw = sized!(ffi::MeshDrawInfoEx);
+                call(|e| unsafe { ffi::iprop_program_mesh_draw_get(handle, index, &mut draw, e) })?;
+                mesh.draws.push(MeshDraw {
+                    region: draw.region_index,
+                    size: (draw.width != 0 || draw.height != 0)
+                        .then_some([draw.width, draw.height]),
+                });
+            }
+            program.mesh = Some(mesh);
+        }
         Ok(program)
     }
 
@@ -991,9 +1166,17 @@ impl Program {
         self.inputs.iter().find(|input| input.name == name)
     }
 
-    /// The auxiliary images the program can publish: at most one normal map.
+    /// The auxiliary images the program can publish: a normal map and the
+    /// material maps.
     pub fn images(&self) -> &[DeclaredImage] {
         &self.images
+    }
+
+    /// What the program paints on a host mesh: `None` unless it enables
+    /// `mesh_regions`. A program with a contract takes a [`Request::mesh`];
+    /// without one it generates as if no region was supplied.
+    pub fn mesh(&self) -> Option<&MeshContract> {
+        self.mesh.as_ref()
     }
 
     /// Generates one prop. A failed generation returns the runtime's error
@@ -1063,18 +1246,21 @@ impl Program {
             raw.detail = settings.detail;
             raw
         });
+        let mesh = request.mesh.as_deref().map(mesh_descriptor).transpose()?;
 
         let mut raw = ptr::null_mut();
-        // SAFETY: every descriptor is complete and readable; the token, when
-        // set, is kept alive by the request, and the deadline by this frame,
-        // for the whole call.
+        // SAFETY: every descriptor is complete and readable; the token and the
+        // mesh, when set, are kept alive by the request, and the deadline and
+        // the mesh's records by this frame, for the whole call.
         call(|e| unsafe {
-            ffi::iprop_generate_derived_normal(
+            ffi::iprop_generate_mesh(
                 program,
                 &options,
                 parameters.0.as_ptr(),
                 &limits,
                 derived.as_ref().map_or(ptr::null(), |d| d as *const _),
+                mesh.as_ref()
+                    .map_or(ptr::null(), |(descriptor, _)| descriptor as *const _),
                 &mut raw,
                 e,
             )
