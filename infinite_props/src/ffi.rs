@@ -1,4 +1,4 @@
-//! The declarations of `iprop.h` (Infinite Props 2.1.1: C API 0.9, ABI 0.6)
+//! The declarations of `iprop.h` (Infinite Props 2.1.2: C API 0.9, ABI 0.6)
 //! that this crate calls. Records mirror the header field for field; the unit
 //! test at the end pins every size and offset to what a C compiler gives.
 

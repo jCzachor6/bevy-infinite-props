@@ -336,7 +336,7 @@ fn sprites_generate_in_parallel_and_match_the_runtime() {
         );
         assert_eq!(result.outputs, expected.outputs);
     }
-    assert_eq!(runtime::library().product, [2, 1, 1]);
+    assert_eq!(runtime::library().product, [2, 1, 2]);
 }
 
 #[cfg(feature = "pbr")]

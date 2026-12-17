@@ -1,6 +1,6 @@
 [package]
 name = "infinite_props"
-version = "2.1.1"
+version = "2.1.2"
 edition = "2024"
 rust-version = "1.97.1"
 description = "The Infinite Props runtime for Rust, without an engine: load compiled .iprop programs and generate seeded procedural images from them."

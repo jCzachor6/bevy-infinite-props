@@ -19,7 +19,7 @@ runs the official runtime inside a Bevy app:
 | ------------------- | ---- | -------------------------- | ------------------- |
 | 1.0, 1.1            | 0.20 | 1.1.0 (C API 0.7, ABI 0.5) | `ipc` 1.0 and 1.1   |
 | 2.0                 | 0.20 | 2.0.0 (C API 0.8, ABI 0.6) | `ipc` 1.0 to 2.0    |
-| 2.1                 | 0.20 | 2.1.1 (C API 0.9, ABI 0.6) | `ipc` 1.0 to 2.1    |
+| 2.1                 | 0.20 | 2.1.2 (C API 0.9, ABI 0.6) | `ipc` 1.0 to 2.1    |
 
 ## Installing
 
@@ -181,7 +181,7 @@ maps into `Image`s for the material of your own mesh.
   default).
 - **Determinism.** The runtime is compiled with the same floating-point rules
   as the official release (`-ffp-contract=off`, MSVC `/fp:strict`). This
-  crate's tests check that its output matches the official 2.1.1 tools bit for
+  crate's tests check that its output matches the official 2.1.2 tools bit for
   bit, and that a program compiled by `ipc` 1.1 keeps what the 1.1.0 tools drew,
   on Linux, macOS and Windows.
 
@@ -213,5 +213,5 @@ build holds only one of them.
 ## Licence
 
 The [Mozilla Public License 2.0](https://www.mozilla.org/MPL/2.0/) (`LICENSE`), like the runtime it contains
-(`infinite_props/vendor/infinite-props`, from Infinite Props 2.1.1). Your own programs, the
+(`infinite_props/vendor/infinite-props`, from Infinite Props 2.1.2). Your own programs, the
 `.iprop` files compiled from them and everything they generate are yours.

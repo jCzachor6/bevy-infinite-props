@@ -230,7 +230,7 @@ fn point(value: ffi::PointValue) -> [f32; 2] {
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Library {
-    /// The Infinite Props release: `[2, 1, 1]`.
+    /// The Infinite Props release: `[2, 1, 2]`.
     pub product: [u32; 3],
     /// The C API: `[0, 9]`.
     pub api: [u32; 2],

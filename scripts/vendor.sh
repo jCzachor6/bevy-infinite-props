@@ -10,7 +10,7 @@
 # it differs from the committed one.
 set -euo pipefail
 
-TAG=v2.1.1
+TAG=v2.1.2
 REPO_URL=https://github.com/jCzachor6/infinite-props.git
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DEST="$ROOT/infinite_props/vendor/infinite-props"

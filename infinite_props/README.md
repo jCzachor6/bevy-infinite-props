@@ -30,7 +30,7 @@ loads `.iprop` assets and draws them on sprites and lit quads. It re-exports thi
 
 ## Building
 
-The runtime is C++20 (Infinite Props 2.1.1: C API 0.9, ABI 0.6). It reads programs
+The runtime is C++20 (Infinite Props 2.1.2: C API 0.9, ABI 0.6). It reads programs
 compiled by `ipc` 1.0 to 2.1. Its sources are part of
 this crate and Cargo compiles them with the system's C++ compiler (GCC, Clang or MSVC),
 with the floating-point rules of the official release. zlib comes from

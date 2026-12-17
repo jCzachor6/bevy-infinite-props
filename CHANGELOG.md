@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.1.2 (2026-12-17)
+
+Infinite Props 2.1.2 in Bevy 0.20, for both crates. Programs compiled by `ipc`
+1.0 to 2.1.1 keep their images, outputs and random streams; a program whose
+regional draw states `blend = surface.source_over` needs this version.
+
+- The runtime of Infinite Props 2.1.2 (C API 0.9, ABI 0.6), checked bit for bit
+  against the official 2.1.2 tools. A regional draw may state
+  `blend = surface.source_over`, which lays its canvas over the image and keeps
+  a translucent canvas's alpha over an empty image.
+
 ## 2.1.1 (2026-12-17)
 
 Infinite Props 2.1.1 in Bevy 0.20, for both crates. Programs compiled by `ipc`
