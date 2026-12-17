@@ -1,5 +1,5 @@
 //! The runtime against the shared host-binding fixtures of Infinite Props
-//! 2.1.0, rendered by the release's own ipc and ipgen (scripts/fixtures.sh).
+//! 2.1.1, rendered by the release's own ipc and ipgen (scripts/fixtures.sh).
 //! The assertions follow the Python binding's tests, so this crate answers
 //! exactly as every other binding does.
 
@@ -33,7 +33,7 @@ fn bits(values: &[f32]) -> Vec<u32> {
 #[test]
 fn the_library_is_infinite_props_2_1_0() {
     let library = runtime::library();
-    assert_eq!(library.product, [2, 1, 0]);
+    assert_eq!(library.product, [2, 1, 1]);
     assert_eq!(library.api, [0, 9]);
     assert_eq!(library.abi, [0, 6]);
     // Cancellation, auxiliary images, derived normal maps, material maps and

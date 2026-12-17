@@ -12,7 +12,7 @@ env:
 
 jobs:
   test:
-    # The runtime's output must match the official 2.1.0 tools bit for bit with
+    # The runtime's output must match the official 2.1.1 tools bit for bit with
     # every compiler: GCC on Linux, Clang on macOS, MSVC on Windows.
     strategy:
       fail-fast: false
@@ -49,6 +49,6 @@ jobs:
       - run: cargo doc --no-deps --all-features
         env:
           RUSTDOCFLAGS: -D warnings
-      # vendor/ must be exactly the public v2.1.0 sources.
+      # vendor/ must be exactly the public v2.1.1 sources.
       - run: scripts/vendor.sh --check
       - run: cargo package

@@ -8,7 +8,7 @@
 //! atlas the mesh's UVs address. Every result is an owned copy; nothing
 //! borrowed from the native library outlives the call that made it.
 //!
-//! This is the runtime of Infinite Props 2.1.0 (C API 0.9, ABI 0.6), compiled
+//! This is the runtime of Infinite Props 2.1.1 (C API 0.9, ABI 0.6), compiled
 //! from source into this crate. It reads every `.iprop` file the compilers
 //! from 1.0 to 2.1 write.
 

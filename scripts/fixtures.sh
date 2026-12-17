@@ -11,7 +11,7 @@
 # SHA256SUMS. Needs curl, python3 and a macOS or Linux machine.
 set -euo pipefail
 
-TAG=v2.1.0
+TAG=v2.1.1
 VERSION=${TAG#v}
 REPO_URL=https://github.com/jCzachor6/infinite-props.git
 RELEASE=https://github.com/jCzachor6/infinite-props/releases/download/$TAG

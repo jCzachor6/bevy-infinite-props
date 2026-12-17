@@ -1,6 +1,6 @@
 [package]
 name = "bevy_infinite_props"
-version = "2.1.0"
+version = "2.1.1"
 edition = "2024"
 rust-version = "1.97.1"
 description = "Bevy plugin for Infinite Props: seeded procedural pixel-art props generated at run time from compiled .iprop programs."
@@ -37,7 +37,7 @@ bevy = { version = "0.20.1", default-features = false, features = [
     "bevy_sprite",
     "bevy_log",
 ] }
-infinite_props = { version = "2.1.0", path = "infinite_props" }
+infinite_props = { version = "2.1.1", path = "infinite_props" }
 # The texture types of Bevy 0.20's images (bevy_image uses wgpu-types 30).
 wgpu-types = { version = "30", default-features = false }
 
